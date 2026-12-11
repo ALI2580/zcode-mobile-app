@@ -50,6 +50,26 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # 探测 Release 签名 Secrets 是否已配置。job 级 if 不允许直接引用 secrets 上下文，
+  # 需经 outputs 中转。
+  check-signing:
+    name: Check release signing config
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      release_enabled: ${{ steps.check.outputs.release_enabled }}
+    steps:
+      - id: check
+        env:
+          KEYSTORE_B64: ${{ secrets.ZCODE_RELEASE_STORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "release_enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "release_enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::未配置 ZCODE_RELEASE_* Secrets，跳过 Release 构建"
+          fi
+
   # Release 签名构建：需在仓库 Settings → Secrets and variables → Actions 配置
   # ZCODE_RELEASE_STORE_B64 / ZCODE_RELEASE_STORE_PASSWORD /
   # ZCODE_RELEASE_KEY_ALIAS / ZCODE_RELEASE_KEY_PASSWORD。
@@ -58,7 +78,8 @@ jobs:
     name: Build Release APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    if: ${{ secrets.ZCODE_RELEASE_STORE_B64 != '' }}
+    needs: check-signing
+    if: needs.check-signing.outputs.release_enabled == 'true'
     env:
       KEYSTORE_B64: ${{ secrets.ZCODE_RELEASE_STORE_B64 }}
       STORE_PASSWORD: ${{ secrets.ZCODE_RELEASE_STORE_PASSWORD }}
