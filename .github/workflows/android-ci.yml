@@ -135,6 +135,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
       - name: Download Release APK
         uses: actions/download-artifact@v4
         with:
@@ -145,10 +148,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" apk/*.apk --clobber
+          if gh release view -R "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload -R "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" apk/*.apk --clobber
           else
-            gh release create "$GITHUB_REF_NAME" apk/*.apk \
+            gh release create -R "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" apk/*.apk \
               --title "ZMobile $GITHUB_REF_NAME" \
               --generate-notes \
               --latest
